@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>谁是最强外卖员</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --ui-border: #2a1a00;
+  --ui-bg: #fff3d6;
+  --ui-card: #ffe8a8;
+  --txt-main: #3d2200;
+  --txt-sub: #6b4400;
+  --txt-muted: #8b6914;
+  --accent: #ff6b00;
+  --gold: #ff8c00;
+  --pixel-font: 'Press Start 2P', monospace;
+}
+body {
+  min-height: 100dvh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  overflow:hidden;
+  font-family: var(--pixel-font);
+  color: var(--txt-main);
+  background:#87ceeb;
+  image-rendering: pixelated;
+}
+#game-shell {
+  position:relative;
+  width:100vw;
+  height:100dvh;
+  overflow:hidden;
+}
+#game-shell::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(180deg, rgba(135,206,235,.1) 0%, rgba(255,200,100,.15) 60%, rgba(0,0,0,.25) 100%);
+  pointer-events:none;
+  z-index:0;
+}
+canvas { position:relative; z-index:1; display:block; width:100%; height:100%; position:absolute; inset:0; image-rendering:pixelated; image-rendering:crisp-edges; }
+#overlay {
+  position:absolute;
+  inset:0;
+  z-index:2;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  align-items:center;
+  padding:0 0 env(safe-area-inset-bottom, 40px);
+  text-align:center;
+}
+#ux-layer {
+  position:absolute;
+  inset:0;
+  z-index:3;
+  pointer-events:none;
+}
+#rotate-tip {
+  position:absolute;
+  top:10px;
+  left:50%;
+  transform:translateX(-50%);
+  background:#2a1a00;
+  color:#ffe8a8;
+  border:3px solid #ff8c00;
+  font-size:8px;
+  padding:6px 10px;
+  display:none;
+}
+#meta-btn {
+  position:absolute;
+  right:10px;
+  top:10px;
+  pointer-events:auto;
+  background:#ff8c00;
+  color:#fff;
+  border:3px solid #5a2200;
+  font-family:var(--pixel-font);
+  font-size:8px;
+  padding:6px 8px;
+}
+#dpad-toggle-btn {
+  position:absolute;
+  right:10px;
+  top:44px;
+  pointer-events:auto;
+  background:#2e8b00;
+  color:#fff;
+  border:3px solid #1f5f00;
+  font-family:var(--pixel-font);
+  font-size:8px;
+  padding:6px 8px;
+}
+#meta-panel, #selftest-panel {
+  position:absolute;
+  left:10px;
+  right:10px;
+  top:44px;
+  background:#fff3d6;
+  border:3px solid #2a1a00;
+  box-shadow:3px 3px 0 #1a0e00;
+  padding:10px;
+  text-align:left;
+  display:none;
+  pointer-events:auto;
+}
+#meta-panel h3, #selftest-panel h3 {
+  font-size:9px;
+  margin-bottom:8px;
+  color:#5a2d00;
+}
+#meta-panel p, #selftest-panel p, #selftest-log {
+  font-size:7px;
+  line-height:1.7;
+  color:#3d2200;
+}
+.ux-row {
+  display:flex;
+  gap:6px;
+  margin-top:8px;
+}
+.ux-mini-btn {
+  flex:1;
+  background:#ff6b00;
+  color:#fff;
+  border:2px solid #5a2200;
+  font-family:var(--pixel-font);
+  font-size:7px;
+  padding:6px;
+}
+#selftest-log {
+  max-height:150px;
+  overflow:auto;
+  background:#ffe8a8;
+  border:2px solid #c8a050;
+  padding:6px;
+  white-space:pre-wrap;
+}
+#dpad {
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  bottom:calc(env(safe-area-inset-bottom, 0px) + 12px);
+  width:128px;
+  height:128px;
+  z-index:10;
+  display:none;
+  pointer-events:auto;
+}
+body.playing #dpad {
+  display:block;
+}
+body.dpad-hidden #dpad {
+  display:none !important;
+}
+.dpad-btn {
+  position:absolute;
+  width:40px;
+  height:40px;
+  border:3px solid #5a2200;
+  background:rgba(255,140,0,0.92);
+  color:#fff;
+  font-size:16px;
+  line-height:34px;
+  text-align:center;
+  font-family:var(--pixel-font);
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:none;
+}
+.dpad-btn:active { filter:brightness(0.9); }
+#dpad-up { left:44px; top:0; }
+#dpad-left { left:0; top:44px; }
+#dpad-right { right:0; top:44px; }
+#dpad-down { left:44px; bottom:0; }
+#ss, #sp, #se, #gw {
+  width:calc(100% - 40px);
+  max-height:70vh;
+  overflow-y:auto;
+  background:var(--ui-bg);
+  border:4px solid var(--ui-border);
+  border-radius:0;
+  padding:24px 18px;
+  box-shadow:4px 4px 0 #1a0e00;
+}
+#sp {
+  min-height:320px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  margin:auto 0;
+}
+#se {
+  margin:auto 0;
+}
+#sp .sec-title,
+#sp .sec-sub {
+  width:100%;
+  text-align:center;
+}
+#sp .btn {
+  max-width:320px;
+}
+#ss {
+  width:100%;
+  background:url('home-bg.jpg') center/100% 100% no-repeat;
+  border:none;
+  border-radius:0;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  box-shadow:none;
+  max-height:none;
+  overflow:visible;
+  height:100%;
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  padding:15vh 0 0;
+}
+.home-top {
+  text-align:center;
+}
+.home-badges {
+  display:flex;
+  justify-content:center;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-top:10px;
+}
+.home-badge {
+  font-size:7px;
+  color:#fff;
+  background:#6b4400;
+  border:2px solid #2a1a00;
+  padding:4px 8px;
+  letter-spacing:.4px;
+}
+.home-note {
+  margin-top:10px;
+  font-size:7px;
+  color:var(--txt-muted);
+  line-height:1.8;
+}
+.home-bottom {
+  background:var(--ui-bg);
+  border:4px solid var(--ui-border);
+  border-radius:0;
+  padding:24px 20px;
+}
+.game-title { color:var(--gold); font-size:18px; font-weight:900; margin-bottom:8px; text-shadow:2px 2px 0 #5a2d00, -1px -1px 0 #5a2d00, 1px -1px 0 #5a2d00, -1px 1px 0 #5a2d00; }
+.sub { color:var(--txt-sub); font-size:9px; margin-bottom:12px; }
+.btn {
+  background:var(--accent);
+  color:#fff;
+  border:4px solid #5a2200;
+  padding:14px 0;
+  font-size:11px;
+  font-weight:700;
+  font-family:var(--pixel-font);
+  border-radius:0;
+  cursor:pointer;
+  margin-top:12px;
+  width:100%;
+  transition:filter .15s;
+  box-shadow:3px 3px 0 #3d1500;
+}
+.btn:active { filter:brightness(0.9); transform:translate(2px,2px); box-shadow:none; }
+.btn-dim { background:#c8a050; box-shadow:none; border-color:#6b4400; }
+.tips { color:var(--txt-muted); font-size:8px; margin-top:14px; line-height:2.2; }
+
+/* ── 平台选择 ── */
+.sec-title { color:var(--gold); font-size:14px; font-weight:700; margin-bottom:6px; text-shadow:1px 1px 0 #5a2d00; }
+.sec-sub   { color:var(--txt-muted); font-size:8px; margin-bottom:14px; }
+.pc-row {
+  display:flex;
+  gap:8px;
+  width:100%;
+  margin-bottom:14px;
+  justify-content:center;
+  align-items:center;
+}
+.pc {
+  flex:1;
+  border:3px solid var(--ui-border);
+  border-radius:0;
+  padding:12px 8px 10px;
+  cursor:pointer;
+  background:var(--ui-card);
+}
+.pc.sel { background:#ffd060; box-shadow:3px 3px 0 #5a2d00; }
+.pc-icon { font-size:28px; line-height:1.1; margin-bottom:5px; }
+.pc-name { font-size:9px; font-weight:700; margin-bottom:4px; color:var(--txt-main); }
+.pc-tag  { font-size:8px; padding:3px 6px; border-radius:0;
+           background:#ffe0a0; color:#5a2d00; margin-bottom:6px; display:inline-block; border:2px solid #c88a30; }
+.pc-trait { font-size:8px; color:var(--txt-sub); text-align:left; line-height:1.68; }
+.pc-trait span { display:block; }
+.pc-trait span::before { content:'✓ '; color:#2e8b00; }
+
+/* ── 装备选择 ── */
+.ec-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; width:100%; margin-bottom:14px; }
+.ec {
+  border:3px solid var(--ui-border);
+  border-radius:0;
+  padding:12px 10px;
+  cursor:pointer;
+  background:var(--ui-card);
+  text-align:left;
+}
+.ec.sel { border-color:#ff6b00; background:#ffd060; box-shadow:3px 3px 0 #5a2d00; }
+.ec-icon { font-size:22px; line-height:1; margin-bottom:5px; }
+.ec-name { font-size:9px; font-weight:700; color:var(--txt-main); margin-bottom:3px; }
+.ec-desc { font-size:8px; color:var(--txt-sub); line-height:1.5; }
+
+/* ── 结算 ── */
+.go-head   { color:#e04000; font-size:14px; font-weight:700; margin-bottom:10px; }
+.go-badge  { font-size:8px; padding:4px 12px; border-radius:0; color:#fff;
+             margin-bottom:12px; display:inline-block; border:3px solid #3d1500; }
+.go-row    { display:flex; justify-content:space-between; width:100%;
+             padding:8px 0; font-size:9px; color:var(--txt-main); border-bottom:2px solid #c8a050; }
+.go-row span:last-child { color:#e04000; font-weight:700; }
+.go-rating { font-size:11px; font-weight:700; margin:16px 0 6px; color:var(--gold); }
+.go-slogan { color:var(--txt-muted); font-size:8px; margin-bottom:16px; font-style:italic; }
+
+@media (max-width: 430px) {
+  #game-shell {
+    width:100vw;
+    height:100dvh;
+    border-radius:0;
+  }
+  #ss, #sp, #se, #gw {
+    border-radius:0;
+    padding:20px 16px;
+  }
+}
+</style>
+</head>
+<body>
+<div id="game-shell">
+  <canvas id="c" width="400" height="600"></canvas>
+
+  <div id="overlay">
+  <!-- ① 开始页 -->
+  <div id="ss">
+    <div class="home-top">
+      <div class="home-badges">
+      </div>
+      <div class="home-note"></div>
+    </div>
+    <div class="home-bottom">
+      <button class="btn" onclick="showPlatform()">开始接单</button>
+      <div class="tips">
+        方向键 / WASD 移动 · 接住食物 → 送给路边客户<br>
+        客户头顶显示需求图标，送对才算！<br>
+        躲开障碍，别让餐洒了！
+      </div>
+    </div>
+  </div>
+
+  <!-- ② 平台选择页 -->
+  <div id="sp" style="display:none">
+    <div class="sec-title">选择外卖平台</div>
+    <div class="sec-sub">平台决定本局奖励与惩罚机制</div>
+    <div class="pc-row" id="pc-wrap"></div>
+    <button class="btn" onclick="showEquip()">确认平台 → 选装备</button>
+  </div>
+
+  <!-- ③ 装备选择页 -->
+  <div id="se" style="display:none">
+    <div class="sec-title">选择出发装备</div>
+    <div class="sec-sub">每局携带 1 件，点击选中 / 再次点击取消</div>
+    <div class="ec-grid" id="ec-wrap"></div>
+    <button class="btn" onclick="startGame()">🛵 出发！开始配送</button>
+    <button class="btn btn-dim" onclick="selEquip=null;startGame()" style="margin-top:6px">不带装备直接出发</button>
+  </div>
+
+  <!-- ④ 结算页 -->
+  <div id="gw" style="display:none">
+    <div class="go-head">本局结算</div>
+    <div class="go-badge" id="g-badge"></div>
+    <div class="go-row"><span>总分</span><span id="g-score"></span></div>
+    <div class="go-row"><span>完成订单</span><span id="g-orders"></span></div>
+    <div class="go-row"><span>好评 / 差评</span><span id="g-reviews"></span></div>
+    <div class="go-row"><span>最高连击</span><span id="g-combo"></span></div>
+    <div class="go-row"><span>碰撞次数</span><span id="g-crash"></span></div>
+    <div class="go-rating" id="g-rating"></div>
+    <div class="go-slogan" id="g-slogan"></div>
+    <button class="btn" onclick="showPlatform()">再跑一单</button>
+  </div>
+  </div>
+
+  <div id="dpad" aria-label="方向控制">
+    <button id="dpad-up" class="dpad-btn" type="button">↑</button>
+    <button id="dpad-left" class="dpad-btn" type="button">←</button>
+    <button id="dpad-right" class="dpad-btn" type="button">→</button>
+    <button id="dpad-down" class="dpad-btn" type="button">↓</button>
+  </div>
+
+  <div id="ux-layer">
+    <div id="rotate-tip">建议竖屏体验，横屏可能影响操作</div>
+    <button id="meta-btn" type="button">作品信息</button>
+    <button id="dpad-toggle-btn" type="button">隐藏手柄</button>
+    <div id="meta-panel">
+      <h3>交付信息</h3>
+      <p id="meta-text"></p>
+      <div class="ux-row">
+        <button class="ux-mini-btn" id="back-home-btn" type="button">回首页</button>
+        <button class="ux-mini-btn" id="restart-btn" type="button">立即重开</button>
+        <button class="ux-mini-btn" id="close-meta-btn" type="button">关闭</button>
+      </div>
+    </div>
+    <div id="selftest-panel">
+      <h3>自检结果</h3>
+      <p>入口：追加 ?selftest=1 或在首页点击“作品信息”后执行。</p>
+      <div id="selftest-log"></div>
+      <div class="ux-row">
+        <button class="ux-mini-btn" id="run-selftest-btn" type="button">运行自检</button>
+        <button class="ux-mini-btn" id="export-selftest-btn" type="button">导出结果</button>
+        <button class="ux-mini-btn" id="close-selftest-btn" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   常量与配置
+═══════════════════════════════════════ */
+const C = document.getElementById('c'), ctx = C.getContext('2d');
+const W = 400, H = 600, RL = 55, RR = 345, ROAD_TOP = 108;
+const CUS_Y_MIN = 220, CUS_Y_MAX = 460;
+
+/* 平台配置 */
+const PLATFORMS = {
+  yellow: {
+    id:'yellow', name:'黄团骑手', color:'#f5a623', hColor:'#e67e22', icon:'🟡',
+    tag:'高收益·高风险',
+    traits:['订单刷新更快','连击倍率 ×1.2','超时/碰撞惩罚加重'],
+    comboMult:1.2, penaltyMult:1.2, intervalMult:0.85, waitMult:1.0, incomeMult:1.0
+  },
+  blue: {
+    id:'blue', name:'蓝购骑手', color:'#3498db', hColor:'#2471a3', icon:'🔵',
+    tag:'稳定·容错高',
+    traits:['客户等待更宽松','超时惩罚 ×0.8','安全送达额外 +5'],
+    comboMult:1.0, penaltyMult:0.8, intervalMult:1.0, waitMult:1.3, incomeMult:1.0
+  },
+  red: {
+    id:'red', name:'红东骑手', color:'#e74c3c', hColor:'#c0392b', icon:'🔴',
+    tag:'保障·稳定收入',
+    traits:['基础单价 ×1.15','碰撞惩罚减半','装备效果增强'],
+    comboMult:1.0, penaltyMult:0.5, intervalMult:1.0, waitMult:1.0, incomeMult:1.15
+  }
+};
+
+/* 装备配置 */
+const EQUIPS = [
+  { id:'tire',   name:'防滑轮胎', emoji:'🔧', desc:'碰撞后无敌时间 +50%，撞车不掉餐' },
+  { id:'helmet', name:'智能头盔', emoji:'⛑',  desc:'障碍预警显示时间加倍，提前感知危险' },
+  { id:'insure', name:'保险卡',   emoji:'📋', desc:'本局首次碰撞不扣分也不掉餐' },
+  { id:'radar',  name:'红包雷达', emoji:'📡', desc:'每次打破 8 连击额外获得红包 +25' }
+];
+
+const FOOD_TYPES = [
+  { emoji:'🍜', name:'牛肉面',  score:10 },
+  { emoji:'🍱', name:'盒饭',    score:12 },
+  { emoji:'🍔', name:'汉堡',    score:10 },
+  { emoji:'🧋', name:'奶茶',    score:15 },
+  { emoji:'🍲', name:'麻辣烫', score:18 },
+  { emoji:'☕', name:'咖啡',    score:14 }
+];
+
+/* ═══════════════════════════════════════
+   界面状态与选择
+═══════════════════════════════════════ */
+let selPlatform = PLATFORMS.yellow;
+let selEquip    = null;
+
+function hideAll() {
+  ['ss','sp','se','gw'].forEach(id => document.getElementById(id).style.display = 'none');
+}
+
+function showPlatform() {
+  document.getElementById('overlay').style.display = 'flex';
+  hideAll();
+  document.getElementById('sp').style.display = 'block';
+  renderPCs();
+}
+
+function showEquip() {
+  hideAll();
+  selEquip = null;
+  document.getElementById('se').style.display = 'block';
+  renderECs();
+}
+
+function renderPCs() {
+  const wrap = document.getElementById('pc-wrap');
+  wrap.innerHTML = '';
+  Object.values(PLATFORMS).forEach(p => {
+    const d = document.createElement('div');
+    d.className = 'pc' + (selPlatform.id === p.id ? ' sel' : '');
+    d.style.borderColor = selPlatform.id === p.id ? p.color : '#252535';
+    d.innerHTML = `
+      <div class="pc-icon">${p.icon}</div>
+      <div class="pc-name" style="color:${p.color}">${p.name}</div>
+      <div class="pc-tag">${p.tag}</div>
+      <div class="pc-trait">${p.traits.map(t => `<span>${t}</span>`).join('')}</div>`;
+    d.onclick = () => { selPlatform = p; renderPCs(); };
+    wrap.appendChild(d);
+  });
+}
+
+function renderECs() {
+  const wrap = document.getElementById('ec-wrap');
+  wrap.innerHTML = '';
+  EQUIPS.forEach(eq => {
+    const d = document.createElement('div');
+    d.className = 'ec' + (selEquip?.id === eq.id ? ' sel' : '');
+    d.innerHTML = `
+      <div class="ec-icon">${eq.emoji}</div>
+      <div class="ec-name">${eq.name}</div>
+      <div class="ec-desc">${eq.desc}</div>`;
+    d.onclick = () => { selEquip = selEquip?.id === eq.id ? null : eq; renderECs(); };
+    wrap.appendChild(d);
+  });
+}
+
+/* ═══════════════════════════════════════
+   游戏状态
+═══════════════════════════════════════ */
+let state = 'idle';
+let score = 0, timeLeft = 60, combo = 0, maxCombo = 0, frame = 0;
+let orders = 0, goodReview = 0, badReview = 0, crashes = 0;
+let carrying = [], invincible = 0, timerInt;
+let insuranceUsed = false, radarReady = true;
+let foodTimer = 0, obsTimer = 0, cusTimer = 0;
+let rainDrops = [];
+let dpadVisible = true;
+let loopAliveAt = 0;
+let touchMoveCount = 0;
+let keyDownCount = 0;
+let fpsCounter = { last: performance.now(), frames: 0, fps: 0 };
+
+function getPhase() {
+  if (timeLeft > 45) return 'morning';
+  if (timeLeft > 30) return 'noon';
+  if (timeLeft > 15) return 'evening';
+  return 'night';
+}
+
+const rider = { x:185, y:480, w:36, h:46, spd:5 };
+let foods = [], obstacles = [], customers = [], particles = [], warnings = [];
+
+/* ── 输入 ── */
+const keys = {};
+document.addEventListener('keydown', e => { keys[e.key] = true; keyDownCount++; e.preventDefault(); });
+document.addEventListener('keyup',   e => { keys[e.key] = false; });
+let tx = null, ty = null;
+C.addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; });
+C.addEventListener('touchmove', e => {
+  if (!tx) return;
+  touchMoveCount++;
+  const dx = e.touches[0].clientX - tx, dy = e.touches[0].clientY - ty;
+  rider.x = clamp(rider.x + dx * 0.5, 2, W - rider.w - 2);
+  rider.y = clamp(rider.y + dy * 0.5, ROAD_TOP + 5, H - rider.h - 5);
+  tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+  e.preventDefault();
+}, { passive:false });
+C.addEventListener('touchend', () => { tx = null; ty = null; });
+
+/* ── 工具 ── */
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function collide(ax,ay,aw,ah,bx,by,bw,bh) { return ax<bx+bw&&ax+aw>bx&&ay<by+bh&&ay+ah>by; }
+function dist(ax,ay,bx,by) { return Math.hypot(ax-bx, ay-by); }
+function pt(x, y, text, color, big) { particles.push({ x, y, text, color, life:80, vy:-1.4, big:!!big }); }
+
+/* ═══════════════════════════════════════
+   游戏生命周期
+═══════════════════════════════════════ */
+function startGame() {
+  document.getElementById('overlay').style.display = 'none';
+  document.getElementById('meta-panel').style.display = 'none';
+  document.getElementById('selftest-panel').style.display = 'none';
+  document.body.classList.add('playing');
+  applyDpadVisibility();
+  score=0; timeLeft=60; combo=0; maxCombo=0; frame=0;
+  orders=0; goodReview=0; badReview=0; crashes=0;
+  carrying=[]; invincible=0;
+  insuranceUsed=false; radarReady=true;
+  foodTimer=0; obsTimer=0; cusTimer=0;
+  foods=[]; obstacles=[]; customers=[]; particles=[]; warnings=[]; rainDrops=[];
+  rider.x=185; rider.y=480;
+  state = 'playing';
+  clearInterval(timerInt);
+  timerInt = setInterval(() => { if (state==='playing' && --timeLeft <= 0) endGame(); }, 1000);
+  requestAnimationFrame(loop);
+}
+
+function endGame() {
+  state = 'dead'; clearInterval(timerInt);
+  document.body.classList.remove('playing');
+  const gr = orders > 0 ? Math.round(goodReview / orders * 100) : 0;
+  let rating, slogan;
+  if (score >= 600 && badReview === 0 && maxCombo >= 12) {
+    rating='🏆 SSS 最强外卖单王！'; slogan='60秒跑了'+orders+'单，超过99%的骑手。';
+  } else if (gr >= 90 && crashes <= 1) {
+    rating='⭐⭐⭐⭐⭐ S 准时战神'; slogan='好评率'+gr+'%，平台给你发奖金了。';
+  } else if (gr >= 75 && orders >= 8) {
+    rating='⭐⭐⭐⭐ A 城市疾风骑手'; slogan='撞了'+crashes+'次，但拿到'+goodReview+'个好评。';
+  } else if (orders >= 5 && badReview <= 2) {
+    rating='⭐⭐⭐ B 稳健配送员'; slogan='稳健，还有提升空间。';
+  } else if (orders >= 3) {
+    rating='⭐⭐ C 新手骑手'; slogan='继续练习，高峰期见真章。';
+  } else {
+    rating='⭐ D 今天被平台教育了'; slogan='差评多或碰撞多，明天再来。';
+  }
+  document.getElementById('overlay').style.display = 'flex';
+  hideAll();
+  document.getElementById('gw').style.display = 'block';
+  const badge = document.getElementById('g-badge');
+  badge.textContent = selPlatform.name + (selEquip ? ' + ' + selEquip.name : '');
+  badge.style.background = selPlatform.color;
+  document.getElementById('g-score').textContent   = score + '分';
+  document.getElementById('g-orders').textContent  = orders + '单';
+  document.getElementById('g-reviews').textContent = goodReview + '好评 / ' + badReview + '差评';
+  document.getElementById('g-combo').textContent   = 'x' + maxCombo;
+  document.getElementById('g-crash').textContent   = crashes + '次';
+  document.getElementById('g-rating').textContent  = rating;
+  document.getElementById('g-slogan').textContent  = slogan;
+}
+
+/* ═══════════════════════════════════════
+   生成系统
+═══════════════════════════════════════ */
+
+/* 食物掉落：多食物同时存在，保证客户需要的食物一定在场 */
+function spawnFood() {
+  const phase = getPhase();
+  const maxFoods = phase === 'evening' ? 5 : 4;
+  if (foods.length >= maxFoods) return;
+  const baseInterval = phase === 'morning' ? 40 : phase === 'noon' ? 50 : 30;
+  const interval = Math.round(baseInterval * selPlatform.intervalMult);
+  if (++foodTimer < interval) return;
+  foodTimer = 0;
+
+  let ft;
+  // Always guarantee customer-wanted food exists on screen
+  const unmetCustomer = customers.find(c => !foods.some(f => f.emoji === c.wantEmoji) && !carrying.some(f => f.emoji === c.wantEmoji));
+  if (unmetCustomer) {
+    ft = FOOD_TYPES.find(f => f.emoji === unmetCustomer.wantEmoji) || FOOD_TYPES[0];
+  } else {
+    ft = FOOD_TYPES[Math.floor(Math.random() * FOOD_TYPES.length)];
+  }
+  const x = RL + 40 + Math.random() * (RR - RL - 80);
+  foods.push({ x, y: ROAD_TOP - 20, w:36, h:36, spd: 2 + Math.random() * 1.2, ...ft });
+}
+
+/* 障碍生成 */
+function spawnObstacle() {
+  const phase = getPhase();
+  let interval;
+  if (phase === 'morning') interval = 160;
+  else if (phase === 'noon') interval = 110;
+  else if (phase === 'evening') interval = 70;
+  else interval = 45;
+  if (++obsTimer < interval) return;
+  obsTimer = 0;
+  const types   = ['bike','car','door','scooter','pedestrian'];
+  const weights = [3, 3, 2, 2, 2];
+  let r = Math.random() * 12, t = 0, type = types[0];
+  for (let i = 0; i < types.length; i++) { t += weights[i]; if (r < t) { type = types[i]; break; } }
+  const fromLeft = Math.random() < 0.5;
+  const y   = ROAD_TOP + 40 + Math.random() * (H - ROAD_TOP - 140);
+  const spd = (2.5 + Math.random() * 2.5) * (fromLeft ? 1 : -1);
+  const w   = type === 'car' ? 48 : type === 'door' ? 20 : 32;
+  const h   = type === 'car' ? 28 : type === 'door' ? 36 : 32;
+  const ox  = fromLeft ? RL - w - 10 : RR + 10;
+  // 智能头盔：预警时间加倍
+  const warnLife = selEquip?.id === 'helmet' ? 52 : 26;
+  warnings.push({ x: fromLeft ? RL + 10 : RR - 30, y, life: warnLife, maxLife: warnLife });
+  obstacles.push({ x: ox, y, w, h, spd, type });
+}
+
+/* 客户生成 */
+function spawnCustomer() {
+  const phase = getPhase();
+  const maxCus = phase === 'evening' ? 4 : phase === 'night' ? 2 : phase === 'noon' ? 2 : 1;
+  if (customers.length >= maxCus) return;
+  const cusInterval = phase === 'evening' ? 80 : phase === 'morning' ? 200 : 140;
+  if (++cusTimer < cusInterval) return;
+  cusTimer = 0;
+  const side = Math.random() < 0.5 ? 'left' : 'right';
+  const x = side === 'left' ? 8 : RR + 4;
+  const y = CUS_Y_MIN + Math.random() * (CUS_Y_MAX - CUS_Y_MIN);
+  const ft = FOOD_TYPES[Math.floor(Math.random() * FOOD_TYPES.length)];
+  const base = phase === 'morning' ? 500 : phase === 'noon' ? 400 : phase === 'evening' ? 250 : 300;
+  const maxWait = Math.round(base * selPlatform.waitMult);
+  customers.push({ x, y, w:32, h:38, waiting:0, maxWait, side,
+    ...ft, wantEmoji:ft.emoji, wantName:ft.name });
+  // 立即触发食物掉落（匹配该客户）
+  foodTimer = 999;
+}
+
+/* ═══════════════════════════════════════
+   绘制系统
+═══════════════════════════════════════ */
+let scrollY = 0;
+
+function drawBg() {
+  const phase = getPhase();
+  const sky = ctx.createLinearGradient(0, 0, 0, ROAD_TOP);
+  if (phase === 'morning') {
+    sky.addColorStop(0, '#87ceeb'); sky.addColorStop(1, '#ffe4a0');
+  } else if (phase === 'noon') {
+    sky.addColorStop(0, '#4fc3f7'); sky.addColorStop(1, '#fff8dc');
+  } else if (phase === 'evening') {
+    sky.addColorStop(0, '#ff6b00'); sky.addColorStop(1, '#ffcc00');
+  } else {
+    sky.addColorStop(0, '#1a2a4a'); sky.addColorStop(1, '#2d3a5a');
+  }
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, ROAD_TOP);
+
+  // Pixel buildings - warm orange/brown tones
+  const bldgColors = phase === 'night' ? ['#2a1a3a','#1a2a3a'] : ['#e87020','#d4601a','#c85010','#b84808'];
+  [[8,5,38,90],[52,15,32,80],[90,2,28,100],[310,10,36,85],[352,5,40,95]].forEach(([x,y,w,h], i) => {
+    ctx.fillStyle = bldgColors[i % bldgColors.length]; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = phase === 'night' ? 'rgba(255,200,50,0.8)' : '#87ceeb';
+    for (let r = 0; r < 3; r++) for (let col = 0; col < 2; col++)
+      ctx.fillRect(x+4+col*14, y+6+r*18, 9, 11);
+    // Pixel roof detail
+    ctx.fillStyle = phase === 'night' ? '#1a1030' : '#c04000';
+    ctx.fillRect(x-2, y-4, w+4, 5);
+  });
+
+  // Green pixel trees on sidewalks
+  if (phase !== 'night') {
+    ctx.fillStyle = '#2e8b00';
+    [[20,ROAD_TOP-20],[360,ROAD_TOP-20]].forEach(([tx,ty]) => {
+      ctx.fillRect(tx, ty, 16, 16);
+      ctx.fillRect(tx-4, ty+6, 24, 12);
+      ctx.fillStyle = '#5a3000'; ctx.fillRect(tx+6, ty+16, 4, 10);
+      ctx.fillStyle = '#2e8b00';
+    });
+  }
+
+  if (phase === 'noon') {
+    ctx.fillStyle = '#ffdd00';
+    ctx.fillRect(W-55, 8, 22, 22);
+    ctx.fillStyle = '#fff8a0';
+    ctx.fillRect(W-59, 4, 30, 30);
+    ctx.globalAlpha = 0.3;
+    ctx.fillRect(W-63, 0, 38, 38);
+    ctx.globalAlpha = 1;
+  }
+
+  // Road - warm gray
+  ctx.fillStyle = phase === 'night' ? '#1a1a2a' : '#8a8070';
+  ctx.fillRect(RL, ROAD_TOP, RR - RL, H - ROAD_TOP);
+  // Sidewalks - sandy/beige
+  ctx.fillStyle = phase === 'night' ? '#2a2a3a' : '#d4c4a0';
+  ctx.fillRect(0, ROAD_TOP, RL, H - ROAD_TOP);
+  ctx.fillRect(RR, ROAD_TOP, W - RR, H - ROAD_TOP);
+  // Road borders
+  ctx.strokeStyle = phase === 'night' ? '#444' : '#5a4a30'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(RL, ROAD_TOP); ctx.lineTo(RL, H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(RR, ROAD_TOP); ctx.lineTo(RR, H); ctx.stroke();
+  // Center dashes
+  scrollY = (scrollY + 3) % 50;
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([20, 20]); ctx.lineDashOffset = -scrollY;
+  ctx.beginPath(); ctx.moveTo(W/2, ROAD_TOP); ctx.lineTo(W/2, H); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Night rain
+  if (phase === 'night') {
+    if (rainDrops.length < 60) {
+      for (let i = 0; i < 3; i++) rainDrops.push({ x: Math.random()*W, y: Math.random()*H, spd: 6+Math.random()*4 });
+    }
+    ctx.strokeStyle = 'rgba(150,200,255,0.5)'; ctx.lineWidth = 2;
+    rainDrops.forEach(r => {
+      ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x-2, r.y+10); ctx.stroke();
+      r.y += r.spd; r.x -= 1;
+      if (r.y > H) { r.y = -10; r.x = Math.random()*W; }
+    });
+  } else {
+    rainDrops = [];
+  }
+
+  // Night darkness overlay - reduced visibility
+  if (phase === 'night') {
+    ctx.fillStyle = 'rgba(0,0,20,0.35)';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Phase indicator
+  const phaseNames = { morning:'🌅早晨', noon:'☀️正午', evening:'🌆傍晚', night:'🌧夜晚' };
+  ctx.fillStyle = '#2a1a00'; ctx.fillRect(W/2-42, ROAD_TOP+4, 84, 18);
+  ctx.fillStyle = '#ffe0a0'; ctx.fillRect(W/2-40, ROAD_TOP+6, 80, 14);
+  ctx.fillStyle = '#5a2d00';
+  ctx.font = '8px "Press Start 2P", monospace'; ctx.textAlign = 'center';
+  ctx.fillText(phaseNames[phase], W/2, ROAD_TOP+16);
+  ctx.textAlign = 'left';
+}
+
+function drawHUD() {
+  ctx.fillStyle = '#2a1a00'; ctx.fillRect(0, 0, W, 42);
+  ctx.fillStyle = '#ffe0a0'; ctx.fillRect(2, 2, W-4, 38);
+  ctx.fillStyle = '#ff8c00'; ctx.font = '10px "Press Start 2P", monospace'; ctx.fillText('⭐' + score, 10, 26);
+  ctx.fillStyle = '#e04000'; ctx.font = '10px "Press Start 2P", monospace'; ctx.fillText('⏱' + timeLeft + 's', W/2-30, 26);
+  if (combo >= 2) {
+    const cm = combo>=12 ? '🔥x'+combo : combo>=8 ? '🔥x'+combo : combo>=5 ? '🔥x'+combo : 'x'+combo;
+    ctx.fillStyle = '#0080ff'; ctx.font = '8px "Press Start 2P", monospace'; ctx.fillText(cm, W - 82, 26);
+  }
+  ctx.fillStyle = selPlatform.color; ctx.font = '7px "Press Start 2P", monospace'; ctx.fillText(selPlatform.name, 10, 38);
+  if (selEquip) { ctx.fillStyle = '#5a2d00'; ctx.fillText(selEquip.emoji + selEquip.name, 80, 38); }
+  if (carrying.length > 0) {
+    ctx.fillStyle = '#2e8b00'; ctx.fillRect(W/2-68, 44, 136, 20);
+    ctx.fillStyle = '#fff'; ctx.font = '8px "Press Start 2P", monospace'; ctx.textAlign = 'center';
+    const cargoText = carrying.map(f => f.emoji).join('');
+    ctx.fillText('📦' + cargoText, W/2, 57);
+    ctx.textAlign = 'left';
+  }
+  if (selEquip?.id === 'insure' && !insuranceUsed) {
+    ctx.fillStyle = '#2e8b00'; ctx.font = '7px "Press Start 2P", monospace';
+    ctx.textAlign = 'right'; ctx.fillText('📋', W - 8, 38); ctx.textAlign = 'left';
+  }
+}
+
+function drawRider() {
+  const { x, y, w, h } = rider;
+  if (invincible > 0 && Math.floor(invincible/4) % 2 === 0) ctx.globalAlpha = 0.4;
+  // Body (pixel blocks)
+  ctx.fillStyle = selPlatform.color;
+  ctx.fillRect(x+4, y+h*0.48, w-8, h*0.36);
+  // Outline
+  ctx.strokeStyle = '#2a1a00'; ctx.lineWidth = 2;
+  ctx.strokeRect(x+4, y+h*0.48, w-8, h*0.36);
+  // Wheels (square pixel style)
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(x+2, y+h-10, 10, 10);
+  ctx.fillRect(x+w-12, y+h-10, 10, 10);
+  ctx.fillStyle = '#666';
+  ctx.fillRect(x+4, y+h-8, 6, 6);
+  ctx.fillRect(x+w-10, y+h-8, 6, 6);
+  // Delivery box - orange
+  ctx.fillStyle = carrying.length > 0 ? '#2e8b00' : '#ff8c00';
+  ctx.fillRect(x+w/2-12, y+h*0.08, 24, 16);
+  ctx.strokeStyle = '#2a1a00'; ctx.strokeRect(x+w/2-12, y+h*0.08, 24, 16);
+  ctx.fillStyle = '#fff'; ctx.font = '7px serif';
+  const boxMark = carrying.length > 0 ? carrying[0].emoji : '外';
+  ctx.fillText(boxMark, x+w/2-6, y+h*0.08+12);
+  // Head (square pixel)
+  ctx.fillStyle = '#ffcc80';
+  ctx.fillRect(x+w/2-8, y+h*0.16, 16, 14);
+  // Helmet
+  ctx.fillStyle = selPlatform.hColor;
+  ctx.fillRect(x+w/2-9, y+h*0.14, 18, 8);
+  ctx.strokeStyle = '#2a1a00'; ctx.lineWidth = 1;
+  ctx.strokeRect(x+w/2-9, y+h*0.14, 18, 8);
+  ctx.globalAlpha = 1;
+}
+
+function drawFood(f) { ctx.font = '28px serif'; ctx.fillText(f.emoji, f.x-14, f.y+14); }
+
+function drawObstacle(o) {
+  ctx.save();
+  if (o.type === 'bike') {
+    if (o.spd < 0) { ctx.scale(-1,1); ctx.translate(-W,0); }
+    ctx.font = '24px serif'; ctx.fillText('🚲', o.spd<0 ? W-o.x-12 : o.x-12, o.y+20);
+  } else if (o.type === 'scooter') {
+    if (o.spd < 0) { ctx.scale(-1,1); ctx.translate(-W,0); }
+    ctx.font = '22px serif'; ctx.fillText('🛵', o.spd<0 ? W-o.x-11 : o.x-11, o.y+18);
+  } else if (o.type === 'pedestrian') {
+    ctx.font = '22px serif'; ctx.fillText('🚶', o.x-11, o.y+20);
+  } else if (o.type === 'door') {
+    ctx.fillStyle = '#8b6914'; ctx.fillRect(o.x, o.y, 8, o.h);
+    ctx.fillStyle = '#c8a050'; ctx.fillRect(o.x+8, o.y, o.w, o.h*0.6);
+  } else {
+    ctx.fillStyle = '#e04000'; ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.strokeStyle = '#2a1a00'; ctx.lineWidth = 2; ctx.strokeRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = '#ff6b00'; ctx.fillRect(o.x+4, o.y-8, 28, 10);
+    ctx.fillStyle = '#ffdd00';
+    const lx = o.spd > 0 ? o.x+o.w-6 : o.x;
+    ctx.fillRect(lx, o.y+2, 6, 6);
+    ctx.fillRect(lx, o.y+o.h-8, 6, 6);
+  }
+  ctx.restore();
+}
+
+function drawCustomer(c) {
+  const pct = 1 - c.waiting / c.maxWait;
+  ctx.fillStyle = '#2a1a00'; ctx.fillRect(c.x-2, c.y-16, 40, 8);
+  ctx.fillStyle = pct > 0.6 ? '#2e8b00' : pct > 0.3 ? '#ff8c00' : '#e04000';
+  ctx.fillRect(c.x, c.y-15, 36 * pct, 6);
+  const shake = pct < 0.3 && frame % 6 < 3 ? 2 : 0;
+  // Speech bubble - cream colored
+  ctx.fillStyle = '#fff8dc';
+  ctx.fillRect(c.x-2+shake, c.y-36, 28, 20);
+  ctx.strokeStyle = '#2a1a00'; ctx.lineWidth = 2;
+  ctx.strokeRect(c.x-2+shake, c.y-36, 28, 20);
+  ctx.font = '14px serif'; ctx.fillText(c.wantEmoji, c.x+1+shake, c.y-20);
+  ctx.font = '24px serif'; ctx.fillText('🧑', c.x-2+shake, c.y+22);
+  if (pct < 0.25) {
+    ctx.fillStyle = '#e04000'; ctx.font = '7px "Press Start 2P", monospace';
+    ctx.fillText('差评!', c.x-4, c.y-40);
+  }
+  if (carrying.some(f => f.emoji === c.wantEmoji)) {
+    ctx.fillStyle = '#2e8b00'; ctx.font = '16px serif';
+    ctx.fillText('▼', c.x+8, c.y-50 + Math.sin(frame*0.15)*4);
+    ctx.strokeStyle = '#2e8b00'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(c.x+14, c.y+10, 22 + Math.sin(frame*0.1)*3, 0, Math.PI*2); ctx.stroke();
+  }
+}
+
+function drawWarnings() {
+  warnings = warnings.filter(w => {
+    w.life--;
+    ctx.fillStyle = `rgba(224,64,0,${w.life / w.maxLife})`;
+    ctx.font = '14px "Press Start 2P", monospace'; ctx.fillText('⚠', w.x, w.y);
+    return w.life > 0;
+  });
+}
+
+/* ═══════════════════════════════════════
+   Update 主逻辑
+═══════════════════════════════════════ */
+function comboMult() {
+  const base = combo>=12 ? 2.5 : combo>=8 ? 2.0 : combo>=5 ? 1.5 : combo>=2 ? 1.2 : 1;
+  return base * selPlatform.comboMult;
+}
+
+function update() {
+  frame++;
+  if (invincible > 0) invincible--;
+  const phase = getPhase();
+
+  // Phase speed: morning normal, noon hot=slow, evening normal, night rain=slow
+  let phaseSpdMult = 1;
+  if (phase === 'noon') phaseSpdMult = 0.65;
+  else if (phase === 'night') phaseSpdMult = 0.7;
+
+  const spd = rider.spd * (selPlatform.id === 'red' ? 0.95 : 1) * phaseSpdMult;
+  if (keys['ArrowLeft']  || keys['a'] || keys['A']) rider.x -= spd;
+  if (keys['ArrowRight'] || keys['d'] || keys['D']) rider.x += spd;
+  if (keys['ArrowUp']    || keys['w'] || keys['W']) rider.y -= spd;
+  if (keys['ArrowDown']  || keys['s'] || keys['S']) rider.y += spd;
+  rider.x = clamp(rider.x, 2, W - rider.w - 2);
+  rider.y = clamp(rider.y, ROAD_TOP + 5, H - rider.h - 5);
+
+  spawnFood(); spawnObstacle(); spawnCustomer();
+
+  // ── 食物 ──
+  foods = foods.filter(f => {
+    f.y += f.spd;
+    if (carrying.length < 2 && collide(rider.x, rider.y, rider.w, rider.h, f.x-18, f.y-18, 36, 36)) {
+      carrying.push({ emoji:f.emoji, name:f.name, score:f.score });
+      combo++; if (combo > maxCombo) maxCombo = combo;
+      pt(f.x, f.y, carrying.length === 2 ? '取餐! (已满2份)' : '取餐!', '#ff8c00');
+      return false;
+    }
+    return f.y < H + 20;
+  });
+
+  // ── 障碍 ──
+  obstacles = obstacles.filter(o => {
+    o.x += o.spd;
+    if (invincible === 0 && collide(rider.x, rider.y, rider.w, rider.h, o.x, o.y, o.w, o.h)) {
+      // 保险卡：首次碰撞免责
+      if (selEquip?.id === 'insure' && !insuranceUsed) {
+        insuranceUsed = true; invincible = 70;
+        pt(rider.x + rider.w/2, rider.y, '📋 保险理赔！', '#2ecc71', true);
+        return false;
+      }
+      // 防滑轮胎：无敌时间 ×1.5
+      const invT = selEquip?.id === 'tire' ? 90 : 60;
+      invincible = invT; crashes++;
+      const msgs = { bike:'被共享单车绊住了！', car:'危险驾驶，扣安全分！',
+                     door:'车门突开！餐洒了！', scooter:'逆行电动车！', pedestrian:'撞到行人！' };
+      const base = o.type==='door' ? 15 : o.type==='pedestrian' ? 5 : 10;
+      const pts  = Math.round(base * selPlatform.penaltyMult);
+      score = Math.max(0, score - pts);
+      combo = 0; radarReady = true; // 连击清零，雷达重置
+      // 防滑轮胎：撞车不掉餐
+      const dropFood = !(selEquip?.id === 'tire');
+      if (carrying.length > 0 && dropFood) { carrying = []; }
+      pt(rider.x + rider.w/2, rider.y, msgs[o.type] || '碰撞！', '#e74c3c', true);
+      return false;
+    }
+    return o.x > -70 && o.x < W + 70;
+  });
+
+  // ── 客户 ──
+  customers = customers.filter(c => {
+    c.waiting++;
+    if (carrying.some(f => f.emoji === c.wantEmoji) &&
+        dist(rider.x + rider.w/2, rider.y + rider.h/2, c.x+16, c.y+16) < 50) {
+      const pct  = 1 - c.waiting / c.maxWait;
+      const base = pct >= 0.6 ? 30 : pct >= 0.25 ? 20 : 10;
+      const inc  = Math.round(base * selPlatform.incomeMult);
+      const earned = Math.round(inc * comboMult());
+      const msg  = pct>=0.6 ? '好评！神速 +'+earned : pct>=0.25 ? '准时送达 +'+earned : '差点超时 +'+earned;
+      score += earned;
+      // 蓝蜂：零碰撞安全奖励
+      if (selPlatform.id === 'blue' && crashes === 0) {
+        score += 5; pt(c.x+16, c.y-12, '安全奖 +5', '#3498db');
+      }
+      orders++; goodReview++; combo++;
+      if (combo > maxCombo) maxCombo = combo;
+      const cargoIdx = carrying.findIndex(f => f.emoji === c.wantEmoji);
+      if (cargoIdx !== -1) carrying.splice(cargoIdx, 1);
+      pt(c.x+16, c.y, msg, '#2ecc71', true);
+      // 12 连击红包
+      if (combo === 12) { pt(W/2, H/2, '🧧 平台红包 +20', '#ff4444', true); score += 20; }
+      // 红包雷达：每次打破 8 连击
+      if (selEquip?.id === 'radar' && combo >= 8 && radarReady) {
+        radarReady = false;
+        pt(W/2, H/2-30, '📡 红包雷达 +25', '#ffd700', true);
+        score += 25;
+      }
+      foodTimer = 999; // 立即为下一单掉落食物
+      return false;
+    }
+    // 超时差评
+    if (c.waiting >= c.maxWait) {
+      const pts = Math.round(15 * selPlatform.penaltyMult);
+      score = Math.max(0, score - pts);
+      combo = 0; badReview++; radarReady = true;
+      const bMsg = c.wantEmoji === '🧋' ? '冰都化了，差评！' : '超时差评！';
+      pt(c.x+16, c.y, bMsg, '#e74c3c', true);
+      return false;
+    }
+    return true;
+  });
+
+  particles = particles.filter(p => { p.y += p.vy; p.life--; return p.life > 0; });
+}
+
+/* ═══════════════════════════════════════
+   主循环
+═══════════════════════════════════════ */
+function loop() {
+  if (state !== 'playing') return;
+  loopAliveAt = performance.now();
+  fpsCounter.frames++;
+  const now = performance.now();
+  if (now - fpsCounter.last >= 1000) {
+    fpsCounter.fps = fpsCounter.frames;
+    fpsCounter.frames = 0;
+    fpsCounter.last = now;
+  }
+  ctx.clearRect(0, 0, W, H);
+  drawBg();
+  drawWarnings();
+  customers.forEach(drawCustomer);
+  foods.forEach(drawFood);
+  obstacles.forEach(drawObstacle);
+  drawRider();
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life / 80;
+    ctx.fillStyle   = p.color;
+    ctx.font        = (p.big ? '9px' : '7px') + ' "Press Start 2P", monospace';
+    ctx.fillText(p.text, p.x, p.y);
+    ctx.globalAlpha = 1;
+  });
+  drawHUD();
+  update();
+  requestAnimationFrame(loop);
+}
+
+function detectRotateTip() {
+  const tip = document.getElementById('rotate-tip');
+  if (window.innerWidth > window.innerHeight) tip.style.display = 'block';
+  else tip.style.display = 'none';
+}
+
+function openMeta() {
+  document.getElementById('meta-panel').style.display = 'block';
+}
+
+function closeMeta() {
+  document.getElementById('meta-panel').style.display = 'none';
+}
+
+function openSelfTest() {
+  document.getElementById('selftest-panel').style.display = 'block';
+}
+
+function closeSelfTest() {
+  document.getElementById('selftest-panel').style.display = 'none';
+}
+
+function applyDpadVisibility() {
+  const btn = document.getElementById('dpad-toggle-btn');
+  if (dpadVisible) {
+    document.body.classList.remove('dpad-hidden');
+    if (btn) btn.textContent = '隐藏手柄';
+  } else {
+    document.body.classList.add('dpad-hidden');
+    if (btn) btn.textContent = '显示手柄';
+  }
+}
+
+function toggleDpadVisibility() {
+  dpadVisible = !dpadVisible;
+  applyDpadVisibility();
+}
+
+function backHome() {
+  clearInterval(timerInt);
+  state = 'idle';
+  document.body.classList.remove('playing');
+  document.getElementById('overlay').style.display = 'flex';
+  hideAll();
+  document.getElementById('ss').style.display = 'flex';
+}
+
+function runSelfTest() {
+  const out = [];
+  const hasExternalImport = /https?:\/\//.test(document.documentElement.innerHTML);
+  out.push('[离线依赖] ' + (hasExternalImport ? 'FAIL: 检测到外链资源' : 'PASS: 未检测到外链资源'));
+  out.push('[输入事件] keydown=' + keyDownCount + ', touchmove=' + touchMoveCount);
+  out.push('[循环活性] ' + (performance.now() - loopAliveAt < 3000 || state !== 'playing' ? 'PASS' : 'FAIL'));
+  out.push('[FPS] ' + (fpsCounter.fps || 0));
+  out.push('[状态机] state=' + state + ' / overlay=' + getComputedStyle(document.getElementById('overlay')).display);
+  out.push('[方向按钮] ' + (document.getElementById('dpad') ? 'PASS: dpad已挂载' : 'FAIL: dpad缺失'));
+  const text = out.join('\n');
+  document.getElementById('selftest-log').textContent = text;
+  return text;
+}
+
+function exportSelfTest() {
+  const text = runSelfTest();
+  const blob = new Blob([text], { type:'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'selftest-report.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function bindDpadButton(buttonId, keyName) {
+  const el = document.getElementById(buttonId);
+  if (!el) return;
+  const down = (e) => { e.preventDefault(); keys[keyName] = true; };
+  const up = (e) => { e.preventDefault(); keys[keyName] = false; };
+  el.addEventListener('touchstart', down, { passive:false });
+  el.addEventListener('touchend', up, { passive:false });
+  el.addEventListener('touchcancel', up, { passive:false });
+  el.addEventListener('mousedown', down);
+  el.addEventListener('mouseup', up);
+  el.addEventListener('mouseleave', up);
+}
+
+function initUXLayer() {
+  const version = 'v1.0.1';
+  const date = '2026-05-31';
+  document.getElementById('meta-text').textContent = [
+    '作品：谁是最强外卖员（离线 H5）',
+    '版本：' + version,
+    '更新：' + date,
+    '入口：index.html',
+    '特性：可离线运行 / 移动端触控 / 自检导出'
+  ].join('\n');
+
+  document.getElementById('meta-btn').addEventListener('click', () => {
+    openMeta();
+    if (location.search.includes('selftest=1')) openSelfTest();
+  });
+  document.getElementById('close-meta-btn').addEventListener('click', closeMeta);
+  document.getElementById('run-selftest-btn').addEventListener('click', runSelfTest);
+  document.getElementById('export-selftest-btn').addEventListener('click', exportSelfTest);
+  document.getElementById('close-selftest-btn').addEventListener('click', closeSelfTest);
+  document.getElementById('back-home-btn').addEventListener('click', backHome);
+  document.getElementById('restart-btn').addEventListener('click', () => { closeMeta(); startGame(); });
+  document.getElementById('dpad-toggle-btn').addEventListener('click', toggleDpadVisibility);
+
+  bindDpadButton('dpad-up', 'ArrowUp');
+  bindDpadButton('dpad-down', 'ArrowDown');
+  bindDpadButton('dpad-left', 'ArrowLeft');
+  bindDpadButton('dpad-right', 'ArrowRight');
+
+  applyDpadVisibility();
+  detectRotateTip();
+  window.addEventListener('resize', detectRotateTip);
+  if (location.search.includes('selftest=1')) {
+    document.getElementById('overlay').style.display = 'flex';
+    document.getElementById('ss').style.display = 'flex';
+    openMeta();
+    openSelfTest();
+    runSelfTest();
+  }
+}
+
+// 初始化画面
+ctx.fillStyle = '#ffe8a8'; ctx.fillRect(0, 0, W, H);
+initUXLayer();
+</script>
+</body>
+</html>
